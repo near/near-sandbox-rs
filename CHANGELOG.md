@@ -6,6 +6,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1](https://github.com/near/near-sandbox-rs/compare/v0.4.0...v0.4.1) - 2026-11-12
+
+### Other
+
+- Update nearcore version to 2.14.1 ([#108](https://github.com/near/near-sandbox-rs/pull/108))
+
+## [0.4.0](https://github.com/near/near-sandbox-rs/compare/v0.3.16...v0.4.0) - 2026-10-26
+
+### Fixed
+
+- stop mutating NEAR_SANDBOX_BIN_PATH after downloads ([#96](https://github.com/near/near-sandbox-rs/pull/96))
+
+### Other
+
+- Update nearcore version to 2.14.0 ([#105](https://github.com/near/near-sandbox-rs/pull/105))
+- *(ci)* remove yoke_derive pin - it got updated ([#106](https://github.com/near/near-sandbox-rs/pull/106))
+
+## [0.4.0-rc.2](https://github.com/near/near-sandbox-rs/compare/v0.4.0-rc.1...v0.4.0-rc.2) - 2026-10-14
+
+### Added
+
+- default the sandbox to nearcore 2.14.0-rc.4 ([#102](https://github.com/near/near-sandbox-rs/pull/102))
+
+## [0.4.0-rc.1](https://github.com/near/near-sandbox-rs/compare/v0.3.16...v0.4.0-rc.1) - 2026-09-23
+
+### Added
+
+- default the sandbox to nearcore 2.14.0-rc.2 ([#97](https://github.com/near/near-sandbox-rs/pull/97))
+
+## [0.3.16](https://github.com/near/near-sandbox-rs/compare/v0.3.15...v0.3.16) - 2026-09-04
+
+### Other
+
+- Update nearcore version to 2.13.4 ([#94](https://github.com/near/near-sandbox-rs/pull/94))
+
 ## [0.3.15](https://github.com/near/near-sandbox-rs/compare/v0.3.14...v0.3.15) - 2026-08-05
 
 ### Other
