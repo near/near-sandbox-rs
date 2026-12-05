@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2](https://github.com/near/near-sandbox-rs/compare/v0.4.1...v0.4.2) - 2026-12-05
+
+### Fixed
+
+- send yoctoNEAR amount when patching balance of an unfetched account ([#111](https://github.com/near/near-sandbox-rs/pull/111))
+- include the underlying cause in sandbox install errors ([#93](https://github.com/near/near-sandbox-rs/pull/93))
+
+### Other
+
+- clarify initial balance storage staking ([#85](https://github.com/near/near-sandbox-rs/pull/85))
+
 ## [0.4.1](https://github.com/near/near-sandbox-rs/compare/v0.4.0...v0.4.1) - 2026-11-12
 
 ### Other
