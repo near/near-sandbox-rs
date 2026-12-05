@@ -35,10 +35,8 @@ printf '%s\n' "version \`GLIBC_2.39' not found" >&2
 exit 1
 "#,
     );
-    let run_failure = write_fake_binary(
-        binaries.path(),
-        "run-failure",
-        r#"#!/bin/sh
+    let run_counter = binaries.path().join("run-counter");
+    let run_failure_script = r#"#!/bin/sh
 home="$2"
 if [ "$3" = "init" ]; then
   printf '%s\n' '{}' > "$home/config.json"
@@ -46,11 +44,13 @@ if [ "$3" = "init" ]; then
   exit 0
 fi
 if [ "$3" = "run" ]; then
+  echo run >> "__RUN_COUNTER__"
   exit 127
 fi
 exit 1
-"#,
-    );
+"#
+    .replace("__RUN_COUNTER__", &run_counter.display().to_string());
+    let run_failure = write_fake_binary(binaries.path(), "run-failure", &run_failure_script);
     let mut failures = Vec::new();
 
     unsafe {
@@ -115,6 +115,14 @@ exit 1
     if elapsed >= Duration::from_secs(10) {
         failures.push(format!(
             "early process exit took {elapsed:?}, expected less than 10 seconds"
+        ));
+    }
+    let run_count = std::fs::read_to_string(&run_counter)
+        .map(|contents| contents.lines().count())
+        .unwrap_or_default();
+    if run_count != 2 {
+        failures.push(format!(
+            "fake run binary executed {run_count} times, expected 2"
         ));
     }
 

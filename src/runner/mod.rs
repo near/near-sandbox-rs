@@ -24,7 +24,7 @@ pub(crate) fn incompatibility_hint(code: Option<i32>, stderr: &str) -> Option<St
         || stderr.contains("cannot execute")
         || stderr.contains("required file not found")
     {
-        Some(". The sandbox binary could not run on this system (supported: Linux x86_64, macOS ARM64). Set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download.".to_owned())
+        Some(". The sandbox binary could not run on this system (supported: Linux x86_64, Linux ARM64, macOS ARM64). Set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download.".to_owned())
     } else {
         None
     }
@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn incompatibility_hint_identifies_unrunnable_binaries() {
-        const HINT: &str = ". The sandbox binary could not run on this system (supported: Linux x86_64, macOS ARM64). Set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download.";
+        const HINT: &str = ". The sandbox binary could not run on this system (supported: Linux x86_64, Linux ARM64, macOS ARM64). Set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download.";
 
         assert_eq!(incompatibility_hint(Some(126), "").as_deref(), Some(HINT));
         assert_eq!(incompatibility_hint(Some(127), "").as_deref(), Some(HINT));
