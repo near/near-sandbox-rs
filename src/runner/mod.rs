@@ -18,15 +18,53 @@ pub fn rpc_socket(port: u16) -> String {
     format!("{DEFAULT_RPC_HOST}:{port}")
 }
 
-pub(crate) fn incompatibility_hint(code: Option<i32>, stderr: &str) -> Option<String> {
-    if matches!(code, Some(126 | 127))
-        || stderr.contains("GLIBC_")
-        || stderr.contains("cannot execute")
-        || stderr.contains("required file not found")
-    {
-        Some(". The sandbox binary could not run on this system (supported: Linux x86_64, Linux ARM64, macOS ARM64). Set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download.".to_owned())
+fn parse_glibc_version(version: &str) -> Option<(u32, u32)> {
+    let (major, minor) = version.split_once('.')?;
+    if major.is_empty() || !major.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+
+    let minor_end = minor
+        .find(|character: char| !character.is_ascii_digit())
+        .unwrap_or(minor.len());
+    let minor = &minor[..minor_end];
+    if minor.is_empty() {
+        return None;
+    }
+
+    Some((major.parse().ok()?, minor.parse().ok()?))
+}
+
+pub(crate) fn incompatibility_hint(stderr: &str) -> Option<String> {
+    let (major, minor) = stderr
+        .split("GLIBC_")
+        .filter_map(parse_glibc_version)
+        .max()?;
+    let example = if (major, minor) <= (2, 31) {
+        " (e.g. Ubuntu 20.04+)"
+    } else if (major, minor) <= (2, 35) {
+        " (e.g. Ubuntu 22.04+)"
+    } else if (major, minor) <= (2, 39) {
+        " (e.g. Ubuntu 24.04+)"
     } else {
-        None
+        ""
+    };
+
+    Some(format!(
+        ". The sandbox binary needs glibc {major}.{minor} or newer{example}. Upgrade the system, or set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download."
+    ))
+}
+
+pub(crate) fn spawn_error(bin_path: &Path, err: std::io::Error) -> SandboxError {
+    let missing_loader = err.kind() == std::io::ErrorKind::NotFound && bin_path.exists();
+    let exec_format = err.raw_os_error() == Some(libc::ENOEXEC);
+    if missing_loader || exec_format {
+        SandboxError::SandboxSpawnError(format!(
+            "{}: {err}. The file exists but this system cannot run it: its dynamic loader may be missing (e.g. on NixOS) or it was built for another architecture. Set NEAR_SANDBOX_BIN_PATH to a neard binary built for this system or SANDBOX_ARTIFACT_URL to another download.",
+            bin_path.display()
+        ))
+    } else {
+        SandboxError::RuntimeError(err)
     }
 }
 
@@ -40,7 +78,7 @@ pub fn init_with_version(home_dir: impl AsRef<Path>, version: &str) -> Result<Ch
         .stderr(Stdio::piped())
         .args(["--home", home_dir, "init", "--fast"])
         .spawn()
-        .map_err(SandboxError::RuntimeError)
+        .map_err(|err| spawn_error(&bin_path, err))
 }
 
 /// Spawn neard process with port reservation guards
@@ -96,7 +134,7 @@ pub fn run_neard_with_port_guards(
         .stderr(stderr.unwrap_or(Stdio::inherit()))
         .kill_on_drop(true)
         .spawn()
-        .map_err(SandboxError::RuntimeError)
+        .map_err(|err| spawn_error(&bin_path, err))
 }
 
 const fn platform() -> Option<&'static str> {
@@ -354,19 +392,45 @@ mod tests {
     }
 
     #[test]
-    fn incompatibility_hint_identifies_unrunnable_binaries() {
-        const HINT: &str = ". The sandbox binary could not run on this system (supported: Linux x86_64, Linux ARM64, macOS ARM64). Set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download.";
+    fn incompatibility_hint_uses_highest_glibc_requirement() {
+        let hint = incompatibility_hint("GLIBC_2.38 GLIBC_2.4 GLIBC_2.39").unwrap();
+        assert!(hint.contains("glibc 2.39 or newer (e.g. Ubuntu 24.04+)"));
 
-        assert_eq!(incompatibility_hint(Some(126), "").as_deref(), Some(HINT));
-        assert_eq!(incompatibility_hint(Some(127), "").as_deref(), Some(HINT));
-        for stderr in [
-            "version GLIBC_2.39 not found",
-            "cannot execute binary file",
-            "required file not found",
-        ] {
-            assert_eq!(incompatibility_hint(None, stderr).as_deref(), Some(HINT));
-        }
-        assert_eq!(incompatibility_hint(Some(1), "startup failed"), None);
+        let hint = incompatibility_hint("version `GLIBC_2.34' not found").unwrap();
+        assert!(hint.contains("glibc 2.34 or newer (e.g. Ubuntu 22.04+)"));
+
+        let hint = incompatibility_hint("version `GLIBC_2.31' not found").unwrap();
+        assert!(hint.contains("glibc 2.31 or newer (e.g. Ubuntu 20.04+)"));
+
+        let hint = incompatibility_hint("version `GLIBC_2.41' not found").unwrap();
+        assert!(hint.contains("glibc 2.41 or newer"));
+        assert!(!hint.contains("Ubuntu"));
+
+        assert_eq!(incompatibility_hint("startup failed"), None);
+    }
+
+    #[test]
+    fn spawn_error_adds_guidance_for_missing_loaders_and_exec_format_errors() {
+        let binary = tempfile::NamedTempFile::new().unwrap();
+        let missing_loader = spawn_error(
+            binary.path(),
+            std::io::Error::new(std::io::ErrorKind::NotFound, "missing interpreter"),
+        );
+        assert!(matches!(missing_loader, SandboxError::SandboxSpawnError(_)));
+
+        let exec_format = spawn_error(
+            binary.path(),
+            std::io::Error::from_raw_os_error(libc::ENOEXEC),
+        );
+        assert!(matches!(exec_format, SandboxError::SandboxSpawnError(_)));
+
+        let missing_dir = tempfile::tempdir().unwrap();
+        let missing_binary = missing_dir.path().join("missing-binary");
+        let not_found = spawn_error(
+            &missing_binary,
+            std::io::Error::new(std::io::ErrorKind::NotFound, "missing binary"),
+        );
+        assert!(matches!(not_found, SandboxError::RuntimeError(_)));
     }
 
     const PRODUCTION_INSTALL_CHILD: &str = "NEAR_SANDBOX_PRODUCTION_INSTALL_CHILD";

@@ -1,4 +1,5 @@
 #[derive(thiserror::Error, Debug)]
+#[non_exhaustive]
 pub enum SandboxError {
     #[error("{0}")]
     SandboxConfigError(#[from] SandboxConfigError),
@@ -11,6 +12,9 @@ pub enum SandboxError {
 
     #[error("Runtime error: {0}")]
     RuntimeError(std::io::Error),
+
+    #[error("Could not execute sandbox binary: {0}")]
+    SandboxSpawnError(String),
 
     #[error("Error while trying to shutdown the sandbox: {0}")]
     ShutdownError(std::io::Error),

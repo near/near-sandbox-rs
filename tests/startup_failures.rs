@@ -35,6 +35,11 @@ printf '%s\n' "version \`GLIBC_2.39' not found" >&2
 exit 1
 "#,
     );
+    let missing_interpreter = write_fake_binary(
+        binaries.path(),
+        "missing-interpreter",
+        "#!/nonexistent/interpreter\nexit 0\n",
+    );
     let run_counter = binaries.path().join("run-counter");
     let run_failure_script = r#"#!/bin/sh
 home="$2"
@@ -83,9 +88,33 @@ exit 1
         || "sandbox started unexpectedly".to_owned(),
         |error| error.to_string(),
     );
-    if !glibc_error.contains("GLIBC_") || !glibc_error.contains("NEAR_SANDBOX_BIN_PATH") {
+    if !glibc_error.contains("glibc 2.39 or newer")
+        || !glibc_error.contains("Ubuntu 24.04")
+        || !glibc_error.contains("NEAR_SANDBOX_BIN_PATH")
+    {
         failures.push(format!(
             "incompatibility guidance was not surfaced: {glibc_error}"
+        ));
+    }
+
+    unsafe {
+        std::env::set_var("NEAR_SANDBOX_BIN_PATH", missing_interpreter);
+    }
+    let spawn_error = Sandbox::start_sandbox_with_config_and_version(
+        SandboxConfig::default(),
+        "startup-failures-test",
+    )
+    .await
+    .err()
+    .map_or_else(
+        || "sandbox started unexpectedly".to_owned(),
+        |error| error.to_string(),
+    );
+    if !spawn_error.contains("Could not execute sandbox binary")
+        || !spawn_error.contains("NEAR_SANDBOX_BIN_PATH")
+    {
+        failures.push(format!(
+            "spawn failure guidance was not surfaced: {spawn_error}"
         ));
     }
 
@@ -108,9 +137,13 @@ exit 1
     let elapsed = started.elapsed();
     if !run_error.starts_with("Sandbox process exited before it was ready:")
         || !run_error.contains("127")
-        || !run_error.contains("NEAR_SANDBOX_BIN_PATH")
     {
         failures.push(format!("early process exit was not surfaced: {run_error}"));
+    }
+    if run_error.contains("NEAR_SANDBOX_BIN_PATH") {
+        failures.push(format!(
+            "early process exit unexpectedly included a compatibility hint: {run_error}"
+        ));
     }
     if elapsed >= Duration::from_secs(10) {
         failures.push(format!(

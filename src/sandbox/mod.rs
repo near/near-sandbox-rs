@@ -406,7 +406,7 @@ impl Sandbox {
                 .rev()
                 .collect::<Vec<_>>()
                 .join("\n");
-            let hint = incompatibility_hint(output.status.code(), &stderr).unwrap_or_default();
+            let hint = incompatibility_hint(&stderr).unwrap_or_default();
             return Err(SandboxError::SandboxInitError(format!(
                 "{}; stderr: {}{}",
                 output.status, stderr, hint
@@ -427,8 +427,7 @@ impl Sandbox {
         for _ in 0..timeout_secs * 2 {
             interval.tick().await;
             if let Some(status) = child.try_wait().map_err(SandboxError::RuntimeError)? {
-                let hint = incompatibility_hint(status.code(), "").unwrap_or_default();
-                return Err(SandboxError::SandboxExited(format!("{status}{hint}")));
+                return Err(SandboxError::SandboxExited(format!("{status}")));
             }
 
             let url = status_url.clone();
