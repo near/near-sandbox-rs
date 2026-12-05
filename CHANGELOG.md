@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3](https://github.com/near/near-sandbox-rs/compare/v0.4.2...v0.4.3) - 2026-12-05
+
+### Other
+
+- update default sandbox to 2.15.0-rc.1 ([#114](https://github.com/near/near-sandbox-rs/pull/114))
+
 ## [0.4.2](https://github.com/near/near-sandbox-rs/compare/v0.4.1...v0.4.2) - 2026-12-05
 
 ### Fixed
