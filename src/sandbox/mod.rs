@@ -11,7 +11,7 @@ use tracing::{error, info, warn};
 
 use crate::config::{self, SandboxConfig};
 use crate::error_kind::{SandboxError, SandboxRpcError, TcpError};
-use crate::runner::{init_with_version, run_neard_with_port_guards};
+use crate::runner::{incompatibility_hint, init_with_version, run_neard_with_port_guards};
 use crate::sandbox::account::{AccountCreation, AccountImport};
 use crate::sandbox::patch::PatchState;
 
@@ -294,7 +294,7 @@ impl Sandbox {
 
             let rpc_addr = format!("http://{rpc_addr}");
 
-            match Self::wait_until_ready(&rpc_addr).await {
+            match Self::wait_until_ready(&rpc_addr, &mut child).await {
                 Ok(()) => {
                     info!(target: "sandbox", "Started up sandbox at {} with pid={:?}", rpc_addr, child.id());
 
@@ -354,6 +354,24 @@ impl Sandbox {
                         max_num_port_retries,
                     ));
                 }
+                Err(SandboxError::SandboxExited(_)) if attempt < max_num_port_retries => {
+                    warn!(
+                        target: "sandbox",
+                        "Sandbox process exited during startup attempt {}/{}, retrying...",
+                        attempt,
+                        max_num_port_retries
+                    );
+
+                    drop(child);
+
+                    let data_dir = home_dir.path().join("data");
+                    if data_dir.exists() {
+                        std::fs::remove_dir_all(data_dir).map_err(SandboxError::FileError)?;
+                    }
+
+                    continue;
+                }
+                Err(e @ SandboxError::SandboxExited(_)) => return Err(e),
                 Err(e) => {
                     child.kill().await.expect("couldn't kill child");
                     return Err(e);
@@ -375,10 +393,30 @@ impl Sandbox {
             .map_err(SandboxError::RuntimeError)?;
         info!(target: "sandbox", "sandbox init: {:?}", output);
 
+        if !output.status.success() {
+            let stderr_output = String::from_utf8_lossy(&output.stderr);
+            let stderr_lines = stderr_output
+                .trim()
+                .lines()
+                .rev()
+                .take(20)
+                .collect::<Vec<_>>();
+            let stderr = stderr_lines
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join("\n");
+            let hint = incompatibility_hint(output.status.code(), &stderr).unwrap_or_default();
+            return Err(SandboxError::SandboxInitError(format!(
+                "{}; stderr: {}{}",
+                output.status, stderr, hint
+            )));
+        }
+
         Ok(home_dir)
     }
 
-    async fn wait_until_ready(rpc: &str) -> Result<(), SandboxError> {
+    async fn wait_until_ready(rpc: &str, child: &mut Child) -> Result<(), SandboxError> {
         let timeout_secs = std::env::var("NEAR_RPC_TIMEOUT_SECS").map_or(10, |secs| {
             secs.parse::<u64>()
                 .expect("Failed to parse NEAR_RPC_TIMEOUT_SECS")
@@ -388,6 +426,11 @@ impl Sandbox {
         let status_url = format!("{rpc}/status");
         for _ in 0..timeout_secs * 2 {
             interval.tick().await;
+            if let Some(status) = child.try_wait().map_err(SandboxError::RuntimeError)? {
+                let hint = incompatibility_hint(status.code(), "").unwrap_or_default();
+                return Err(SandboxError::SandboxExited(format!("{status}{hint}")));
+            }
+
             let url = status_url.clone();
             let response = tokio::task::spawn_blocking(move || ureq::get(&url).call())
                 .await

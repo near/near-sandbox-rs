@@ -18,12 +18,26 @@ pub fn rpc_socket(port: u16) -> String {
     format!("{DEFAULT_RPC_HOST}:{port}")
 }
 
+pub(crate) fn incompatibility_hint(code: Option<i32>, stderr: &str) -> Option<String> {
+    if matches!(code, Some(126 | 127))
+        || stderr.contains("GLIBC_")
+        || stderr.contains("cannot execute")
+        || stderr.contains("required file not found")
+    {
+        Some(". The sandbox binary could not run on this system (supported: Linux x86_64, macOS ARM64). Set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download.".to_owned())
+    } else {
+        None
+    }
+}
+
 /// Initialize a sandbox node with the provided version and home directory.
 pub fn init_with_version(home_dir: impl AsRef<Path>, version: &str) -> Result<Child, SandboxError> {
     let bin_path = ensure_sandbox_bin_with_version(version, install_with_version)?;
     let home_dir = home_dir.as_ref().to_str().unwrap();
     Command::new(&bin_path)
         .envs(log_vars())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .args(["--home", home_dir, "init", "--fast"])
         .spawn()
         .map_err(SandboxError::RuntimeError)
@@ -337,6 +351,22 @@ mod tests {
             install_error(err).to_string(),
             "Install error: failed to unpack: incomplete deflate stream"
         );
+    }
+
+    #[test]
+    fn incompatibility_hint_identifies_unrunnable_binaries() {
+        const HINT: &str = ". The sandbox binary could not run on this system (supported: Linux x86_64, macOS ARM64). Set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download.";
+
+        assert_eq!(incompatibility_hint(Some(126), "").as_deref(), Some(HINT));
+        assert_eq!(incompatibility_hint(Some(127), "").as_deref(), Some(HINT));
+        for stderr in [
+            "version GLIBC_2.39 not found",
+            "cannot execute binary file",
+            "required file not found",
+        ] {
+            assert_eq!(incompatibility_hint(None, stderr).as_deref(), Some(HINT));
+        }
+        assert_eq!(incompatibility_hint(Some(1), "startup failed"), None);
     }
 
     const PRODUCTION_INSTALL_CHILD: &str = "NEAR_SANDBOX_PRODUCTION_INSTALL_CHILD";

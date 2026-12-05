@@ -18,6 +18,9 @@ pub enum SandboxError {
     #[error("Timeout: Sandbox didn't start within provided timeout")]
     TimeoutError,
 
+    #[error("Sandbox process exited before it was ready: {0}")]
+    SandboxExited(String),
+
     #[error("Could not start sandbox: Failed to bind to available ports after {0} retries.")]
     SandboxStartupRetriesExhausted(usize),
 
@@ -29,6 +32,9 @@ pub enum SandboxError {
 
     #[error("Install error: {0}")]
     InstallError(String),
+
+    #[error("Sandbox init failed: {0}")]
+    SandboxInitError(String),
 
     #[error("Verification error: {0}")]
     SandboxVerificationError(String),
