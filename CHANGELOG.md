@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.5.0-rc.2](https://github.com/near/near-sandbox-rs/compare/v0.5.0-rc.1...v0.5.0-rc.2) - 2026-12-07
+## [0.5.0](https://github.com/near/near-sandbox-rs/compare/v0.4.2...v0.5.0) - 2026-12-07
 
 ### Fixed
 
