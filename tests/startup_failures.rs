@@ -91,6 +91,7 @@ exit 1
     if !glibc_error.contains("glibc 2.39 or newer")
         || !glibc_error.contains("Ubuntu 24.04")
         || !glibc_error.contains("NEAR_SANDBOX_BIN_PATH")
+        || glibc_error.contains("SANDBOX_ARTIFACT_URL")
     {
         failures.push(format!(
             "incompatibility guidance was not surfaced: {glibc_error}"
@@ -112,6 +113,7 @@ exit 1
     );
     if !spawn_error.contains("Could not execute sandbox binary")
         || !spawn_error.contains("NEAR_SANDBOX_BIN_PATH")
+        || spawn_error.contains("SANDBOX_ARTIFACT_URL")
     {
         failures.push(format!(
             "spawn failure guidance was not surfaced: {spawn_error}"

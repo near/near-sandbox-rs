@@ -51,7 +51,7 @@ pub(crate) fn incompatibility_hint(stderr: &str) -> Option<String> {
     };
 
     Some(format!(
-        ". The sandbox binary needs glibc {major}.{minor} or newer{example}. Upgrade the system, or set NEAR_SANDBOX_BIN_PATH to a compatible neard binary or SANDBOX_ARTIFACT_URL to another download."
+        ". The sandbox binary needs glibc {major}.{minor} or newer{example}. Upgrade the system, or set NEAR_SANDBOX_BIN_PATH to a compatible neard binary."
     ))
 }
 
@@ -60,7 +60,7 @@ pub(crate) fn spawn_error(bin_path: &Path, err: std::io::Error) -> SandboxError 
     let exec_format = err.raw_os_error() == Some(libc::ENOEXEC);
     if missing_loader || exec_format {
         SandboxError::SandboxSpawnError(format!(
-            "{}: {err}. The file exists but this system cannot run it: its dynamic loader may be missing (e.g. on NixOS) or it was built for another architecture. Set NEAR_SANDBOX_BIN_PATH to a neard binary built for this system or SANDBOX_ARTIFACT_URL to another download.",
+            "{}: {err}. The file exists but this system cannot run it: its dynamic loader may be missing (e.g. on NixOS) or it was built for another architecture. Set NEAR_SANDBOX_BIN_PATH to a neard binary built for this system.",
             bin_path.display()
         ))
     } else {
