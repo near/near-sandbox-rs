@@ -1,4 +1,5 @@
 #[derive(thiserror::Error, Debug)]
+#[non_exhaustive]
 pub enum SandboxError {
     #[error("{0}")]
     SandboxConfigError(#[from] SandboxConfigError),
@@ -12,11 +13,17 @@ pub enum SandboxError {
     #[error("Runtime error: {0}")]
     RuntimeError(std::io::Error),
 
+    #[error("Could not execute sandbox binary: {0}")]
+    SandboxSpawnError(String),
+
     #[error("Error while trying to shutdown the sandbox: {0}")]
     ShutdownError(std::io::Error),
 
     #[error("Timeout: Sandbox didn't start within provided timeout")]
     TimeoutError,
+
+    #[error("Sandbox process exited before it was ready: {0}")]
+    SandboxExited(String),
 
     #[error("Could not start sandbox: Failed to bind to available ports after {0} retries.")]
     SandboxStartupRetriesExhausted(usize),
@@ -29,6 +36,9 @@ pub enum SandboxError {
 
     #[error("Install error: {0}")]
     InstallError(String),
+
+    #[error("Sandbox init failed: {0}")]
+    SandboxInitError(String),
 
     #[error("Verification error: {0}")]
     SandboxVerificationError(String),
