@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/near/near-sandbox-rs/compare/v0.4.2...v0.5.0) - 2026-12-07
+
+### Fixed
+
+- surface sandbox init failures and early process exits ([#117](https://github.com/near/near-sandbox-rs/pull/117))
+
+### Other
+
+- note the glibc 2.39 requirement for the prebuilt sandbox ([#118](https://github.com/near/near-sandbox-rs/pull/118))
+- default to nearcore 2.15.0 ([#119](https://github.com/near/near-sandbox-rs/pull/119))
+
 ## [0.5.0-rc.1](https://github.com/near/near-sandbox-rs/compare/v0.4.2...v0.5.0-rc.1) - 2026-12-05
 
 ### Other
