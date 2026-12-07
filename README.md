@@ -21,7 +21,7 @@ Release notes can be found in the [CHANGELOG](./CHANGELOG.md).
 
 - Rust v1.86.0 or newer.
 - macOS (ARM64) or Linux (x86_64, ARM64) for sandbox execution.
-- On Linux, glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+) for the prebuilt sandbox binary, which nearcore 2.11.0 and later require. On older systems, point `NEAR_SANDBOX_BIN_PATH` at a locally built `neard` (built with the `sandbox` feature) or `SANDBOX_ARTIFACT_URL` at a compatible build.
+- On Linux, glibc 2.39 or newer (Ubuntu 24.04+, Debian 13+) for the prebuilt sandbox binary, which nearcore 2.11.0 and later require. On older systems, point `NEAR_SANDBOX_BIN_PATH` at a locally built `neard` (built with the `sandbox` feature).
 
 ## What is NEAR Sandbox?
 
