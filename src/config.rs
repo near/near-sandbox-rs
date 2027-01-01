@@ -11,6 +11,7 @@
 // replicate all the structs from nearcore side; which can be a huge maintenance
 // churn if we were to.
 
+use std::borrow::Cow;
 use std::fs::File;
 use std::io::{BufReader, Write};
 use std::path::Path;
@@ -32,6 +33,36 @@ pub const DEFAULT_GENESIS_ACCOUNT_PRIVATE_KEY: &str = "ed25519:3tgdk2wPraJzT4nsT
 pub const DEFAULT_GENESIS_ACCOUNT_PUBLIC_KEY: &str =
     "ed25519:5BGSaf6YjVm7565VzWQHNxoyEjwr3jUpRJSGjREvU9dB";
 pub const DEFAULT_GENESIS_ACCOUNT_BALANCE: NearToken = NearToken::from_near(10_000);
+
+/// Returns `public_key` in the form nearcore expects in genesis and `sandbox_patch_state` records.
+///
+/// nearcore stores an ML-DSA-65 access key as a hash of the public key and rejects records with
+/// the full `ml-dsa-65:` key, so it is turned into its `ml-dsa-65-hash:` handle. Any other key is
+/// returned as is.
+pub(crate) fn access_key_record_public_key(public_key: &str) -> Cow<'_, str> {
+    use sha3::{Digest, Sha3_256};
+
+    const PUBLIC_KEY_LENGTH: usize = 1952;
+    const HASH_DOMAIN: &[u8] = b"near:ml-dsa-65-pubkey-hash:v1";
+
+    match public_key
+        .strip_prefix("ml-dsa-65:")
+        .map(|data| bs58::decode(data).into_vec())
+    {
+        Some(Ok(data)) if data.len() == PUBLIC_KEY_LENGTH => {
+            let hash = Sha3_256::new()
+                .chain_update(HASH_DOMAIN)
+                .chain_update(data)
+                .finalize();
+            Cow::Owned(format!(
+                "ml-dsa-65-hash:{}",
+                bs58::encode(hash).into_string()
+            ))
+        }
+        // Leave malformed keys for nearcore to report
+        _ => Cow::Borrowed(public_key),
+    }
+}
 
 /// Generates a pseudo-random AccountId for testing and development
 ///
@@ -85,6 +116,41 @@ pub fn random_key_pair() -> (String, String) {
     );
 
     (secret_key, public_key)
+}
+
+/// Generates pseudo-random base58 encoded ML-DSA-65 (post-quantum, FIPS 204) secret and public keys
+///
+/// The secret key is the 4032-byte expanded form, which is the form `near-crypto` parses.
+///
+/// ## Generating an ML-DSA-65 key pair for genesis account:
+/// ```rust,no_run
+/// # fn example() {
+/// let (private_key, public_key) = near_sandbox::random_ml_dsa65_key_pair();
+/// let custom_genesis = near_sandbox::GenesisAccount {
+///     account_id: "alice".parse().unwrap(),
+///     private_key,
+///     public_key,
+///     ..Default::default()
+/// };
+/// # }
+/// ```
+#[cfg(feature = "generate")]
+pub fn random_ml_dsa65_key_pair() -> (String, String) {
+    use fips204::{ml_dsa_65, traits::SerDes};
+
+    let (public_key, secret_key) = ml_dsa_65::try_keygen_with_rng(&mut rand::rngs::OsRng)
+        .expect("OS random number generator should not fail");
+
+    (
+        format!(
+            "ml-dsa-65:{}",
+            bs58::encode(secret_key.into_bytes()).into_string()
+        ),
+        format!(
+            "ml-dsa-65:{}",
+            bs58::encode(public_key.into_bytes()).into_string()
+        ),
+    )
 }
 
 /// Genesis account configuration
@@ -155,6 +221,18 @@ impl GenesisAccount {
             private_key,
             balance,
         }
+    }
+
+    /// Replaces the account's key pair with a pseudo-random ML-DSA-65 (post-quantum) one
+    ///
+    /// ```rust,no_run
+    /// # use near_sandbox::GenesisAccount;
+    /// let alice = GenesisAccount::default_with_name("alice".parse().unwrap())
+    ///     .with_random_ml_dsa65_key();
+    /// ```
+    pub fn with_random_ml_dsa65_key(mut self) -> Self {
+        (self.private_key, self.public_key) = random_ml_dsa65_key_pair();
+        self
     }
 }
 
@@ -325,7 +403,7 @@ fn overwrite_genesis(
             {
                 "AccessKey": {
                     "account_id": account.account_id,
-                    "public_key": account.public_key,
+                    "public_key": access_key_record_public_key(&account.public_key),
                     "access_key": {
                     "nonce": 0,
                     "permission": "FullAccess"

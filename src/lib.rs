@@ -5,7 +5,7 @@
 //! | `singleton_cleanup` | off | Registers an `atexit` hook and SIGINT handler to kill sandbox
 //! processes stored in statics (`OnceCell`, `LazyLock`). Not needed with nextest or per-test
 //! sandboxes since `kill_on_drop` already handles cleanup. |
-//! | `generate` | off | Enables `random_account_id` and `random_key_pair` helpers |
+//! | `generate` | off | Enables `random_account_id`, `random_key_pair` and `random_ml_dsa65_key_pair` helpers |
 //! | `global_install` | off | Installs the sandbox binary under `$HOME/.near` instead of `$OUT_DIR` |
 
 pub mod config;
@@ -21,7 +21,7 @@ pub use sandbox::Sandbox;
 pub use sandbox::patch::FetchData;
 
 #[cfg(feature = "generate")]
-pub use config::{random_account_id, random_key_pair};
+pub use config::{random_account_id, random_key_pair, random_ml_dsa65_key_pair};
 
 // The current version of the sandbox node we want to point to.
 // Should be updated to the latest release of nearcore.
