@@ -2,7 +2,11 @@ use near_account_id::AccountId;
 use near_token::NearToken;
 use serde::Serialize;
 
-use crate::{Sandbox, config::DEFAULT_GENESIS_ACCOUNT_PUBLIC_KEY, error_kind::SandboxRpcError};
+use crate::{
+    Sandbox,
+    config::{DEFAULT_GENESIS_ACCOUNT_PUBLIC_KEY, access_key_record_public_key},
+    error_kind::SandboxRpcError,
+};
 
 /// Builder for specifying what data to fetch from an RPC endpoint
 #[derive(Clone, Copy, Default)]
@@ -151,7 +155,7 @@ impl<'a> PatchState<'a> {
     pub fn access_key(mut self, public_key_base64: String, access_key: impl Serialize) -> Self {
         self.state.push(StateRecord::AccessKey {
             account_id: self.destination_account.clone(),
-            public_key_base64,
+            public_key_base64: access_key_record_public_key(&public_key_base64).into_owned(),
             access_key: serde_json::to_value(access_key).unwrap(),
         });
 
