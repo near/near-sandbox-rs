@@ -50,6 +50,27 @@ async fn ml_dsa65_key_on_genesis_account() {
 }
 
 #[tokio::test]
+async fn ml_dsa65_key_type_ignores_case() {
+    let (private_key, public_key) = random_ml_dsa65_key_pair();
+    let sandbox = Sandbox::start_sandbox_with_config(SandboxConfig {
+        additional_accounts: vec![GenesisAccount {
+            account_id: "alice".parse().unwrap(),
+            private_key,
+            public_key: public_key.replacen("ml-dsa-65:", "ML-DSA-65:", 1),
+            ..Default::default()
+        }],
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(
+        access_key_permission(&sandbox.rpc_addr, "alice", &public_key).await,
+        "FullAccess"
+    );
+}
+
+#[tokio::test]
 async fn ml_dsa65_key_on_created_account() {
     let sandbox = Sandbox::start_sandbox().await.unwrap();
     let (_, public_key) = random_ml_dsa65_key_pair();

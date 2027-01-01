@@ -45,9 +45,11 @@ pub(crate) fn access_key_record_public_key(public_key: &str) -> Cow<'_, str> {
     const PUBLIC_KEY_LENGTH: usize = 1952;
     const HASH_DOMAIN: &[u8] = b"near:ml-dsa-65-pubkey-hash:v1";
 
+    // Like nearcore, ignore the case of the key type
     match public_key
-        .strip_prefix("ml-dsa-65:")
-        .map(|data| bs58::decode(data).into_vec())
+        .split_once(':')
+        .filter(|(key_type, _)| key_type.eq_ignore_ascii_case("ml-dsa-65"))
+        .map(|(_, data)| bs58::decode(data).into_vec())
     {
         Some(Ok(data)) if data.len() == PUBLIC_KEY_LENGTH => {
             let hash = Sha3_256::new()
